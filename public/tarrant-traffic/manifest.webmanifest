@@ -1,10 +1,10 @@
 {
  "name": "Tarrant Traffic",
  "short_name": "Tarrant Traffic",
- "description": "Turn-based driving on real Tarrant County freeways.",
+ "description": "Driving on real Tarrant County freeways.",
  "start_url": "./",
  "scope": "./",
- "display": "standalone",
+ "display": "fullscreen",
  "background_color": "#202326",
  "theme_color": "#202326",
  "icons": [

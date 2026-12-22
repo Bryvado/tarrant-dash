@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Tarrant Traffic</title>
-<meta name="claude:search" content="A turn-based driving strategy game set on real Tarrant County, Texas freeways, with driver habits and crash hot spots from TxDOT crash records. Each turn covers three seconds: pick a move, watch every other driver make theirs, and reach your exit in one piece. The other drivers run on a trained neural network and their forecasts show above their cars. 3D view with real building footprints and heights.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:search" content="A real-time driving game set on every Tarrant County, Texas freeway and the main roads up north, with chase, hood and overhead cameras and a mini-map, with driver habits and crash hot spots from TxDOT crash records. Steer with one thumb and work the gas and brake with the other, and reach your exit in one piece. The other drivers run on a trained neural network and name tags warn when one is about to change lanes. 3D view with real building footprints and heights.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#202326"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Tarrant Traffic"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
@@ -20,8 +20,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .sign h1{font-size:clamp(32px,8vw,48px)}.sign p{margin-top:6px;max-width:52ch}
 #mapbox canvas{width:100%;display:block;background:#17191b;border-radius:12px;touch-action:manipulation}
 #leg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);margin-top:8px;flex-wrap:wrap}#leg i{height:8px;width:110px;border-radius:4px}
-#list{display:grid;gap:8px}#list button{display:block;width:100%;text-align:left;background:var(--pan);border-radius:10px;padding:10px 14px;min-height:56px}
-#list b{display:block;line-height:1.25}#list span{font-size:14px;color:var(--dim)}#list [aria-pressed=true]{background:var(--yel);color:#1c1d1f}#list [aria-pressed=true] span{color:#3b3520}
+#zone{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}#zone button,#nav button,#nav2 button{background:var(--pan);border-radius:10px;min-height:44px;padding:4px 6px;font-size:14px;font-weight:600;line-height:1.15}#zone [aria-pressed=true]{background:#fff;color:#1c1d1f}
+#road{font:inherit;font-weight:800;color:var(--ink);background:var(--pan);border:0;border-radius:10px;min-height:48px;padding:0 12px;width:100%}#pick{background:var(--yel);color:#1c1d1f;border-radius:10px;padding:12px 14px}#pick b{display:block;font-size:20px;line-height:1.2}#pick span{display:block;font-size:15px;line-height:1.35;margin-top:3px}
+#nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#nav2{display:grid;grid-template-columns:1fr 1fr;gap:8px}#nav button:disabled{opacity:.4}
 #when{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#when button{background:var(--pan);border-radius:10px;min-height:56px;padding:6px;line-height:1.2}#when small{display:block;font-size:13px;color:var(--dim)}
 #when [aria-pressed=true]{background:#fff;color:#1c1d1f}#when [aria-pressed=true] small{color:#55574f}
 #go{background:var(--sign);border:3px solid #fff;border-radius:12px;min-height:60px;font-size:22px;font-weight:800;width:100%}#go:disabled{opacity:.55}
@@ -29,35 +30,36 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 @media(min-width:860px){#home{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.sign,#about{grid-column:1/-1}}
 </style>
 <main id="home">
-<header class="sign"><h1>Tarrant Traffic</h1><p>Two miles to your exit. Every turn is three seconds. The drivers around you have already made up their minds.</p></header>
-<section id="mapbox"><canvas id="map" aria-label="Map of Tarrant County highways with six drivable stretches"></canvas><div id="leg"></div></section>
-<section style="display:grid;gap:12px"><div id="list"></div><div id="when"></div><button id="go" disabled>Loading roads</button></section>
+<header class="sign"><h1>Tarrant Traffic</h1><p>Pick a road, hold the gas, make your exit. The drivers around you learned this from each other.</p></header>
+<section id="mapbox"><div id="zone"></div><canvas id="map" aria-label="Map of Tarrant County highways and major roads"></canvas><div id="leg"></div></section>
+<section style="display:grid;gap:12px"><select id="road" aria-label="Road"></select><div id="pick"></div><div id="nav"><button id="pv">Back a stretch</button><button id="tu">Turn around</button><button id="nx">Next stretch</button></div><div id="nav2"><button id="worst">Worst crash spots</button><button id="rand">Surprise me</button></div><div id="when"></div><button id="go" disabled>Loading roads</button></section>
 <section id="about"><h2>What's under the hood</h2><p id="ab1"></p><p id="ab2"></p><p id="ab3"></p></section>
 </main>
 <style>
-#game{position:fixed;inset:0;background:#8fb1c9;overflow:hidden;user-select:none;-webkit-user-select:none}#game canvas{display:block;position:absolute;inset:0}
-#top{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
-#guide{background:var(--sign);border:2px solid #fff;border-radius:10px;padding:7px 12px;font-weight:800;line-height:1.15;font-size:18px}#guide small{display:block;font-weight:600;font-size:14px}
-#lim{background:#fff;color:#111;border-radius:8px;border:2px solid #111;text-align:center;padding:4px 8px;line-height:1.05;font-weight:800;font-size:24px;box-shadow:0 0 0 2px #fff}#lim small{display:block;font-size:13px;font-weight:600}
-#tr{display:flex;gap:8px;pointer-events:auto}#tr button{background:#1c1e20d9;border-radius:10px;min-width:48px;min-height:44px;padding:0 10px;font-size:14px;font-weight:600}
-#lab{position:absolute;inset:0;pointer-events:none}#lab button{position:absolute;left:0;top:0;transform-origin:50% 100%;background:#17191be0;border-radius:8px;padding:3px 8px;font-size:13px;line-height:1.2;white-space:nowrap;pointer-events:auto}#lab b{color:var(--yel);font-weight:800}
-#say{position:absolute;left:50%;top:calc(88px + env(safe-area-inset-top));transform:translateX(-50%);background:#ffc629;color:#1c1d1f;font-weight:800;padding:6px 14px;border-radius:6px;width:max-content;max-width:92%;text-align:center;transition:opacity .3s;pointer-events:none}#say.bad{background:#d6381b;color:#fff}
-#pad{position:absolute;left:0;right:0;bottom:0;background:#202326f2;padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
-#pad>div{max-width:620px;margin:auto}
-#hud{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--dim);padding:0 4px 6px;align-items:baseline}#hud b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
-#acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#acts button{background:#3a3f44;border-radius:10px;min-height:54px;padding:4px;line-height:1.15;font-weight:800}#acts small{display:block;font-weight:600;font-size:13px;color:#cfd0ca}
-#acts .hot{background:#7a2a1a}#acts .warm{background:#6a5312}#acts button:disabled{opacity:.4}
-#blink{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}#blink button{background:transparent;border:2px solid #5d6266;border-radius:10px;min-height:44px;font-size:14px;font-weight:600}#blink [aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#1c1d1f}
-#who,#end{position:absolute;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:#202326fa;border-radius:14px;padding:16px;box-shadow:0 10px 40px #0009}
-#who{bottom:calc(230px + env(safe-area-inset-bottom))}#who h2,#end h2{font-size:24px;margin-bottom:6px}#end h2{font-size:34px}.bar{display:grid;grid-template-columns:92px 1fr 42px;gap:8px;align-items:center;font-size:14px}.bar i{height:10px;background:var(--yel);border-radius:3px;min-width:1px}
-#end{top:18%}#end p{margin:6px 0}#end div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}#end div button,#who button{background:var(--sign);border-radius:10px;min-height:48px;font-weight:800}#who button{width:100%;margin-top:10px}
-@media(min-width:760px){#acts{grid-template-columns:repeat(6,minmax(0,1fr))}#pad>div{max-width:860px}#who{bottom:180px}}
+#game{position:fixed;inset:0;background:#8fb1c9;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}#cv{display:block;position:absolute;inset:0;touch-action:none}
+#top{position:absolute;top:calc(8px + env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+#guide{background:#00664ae6;border:2px solid #fff;border-radius:9px;padding:5px 10px;font-weight:800;line-height:1.15;font-size:17px;max-width:46vw}#hint{display:block;font-weight:600;font-size:13px}
+#say{display:block;font-size:13px;font-weight:600;line-height:1.2;max-height:0;overflow:hidden;opacity:0}#say.on,#say.bad{max-height:50px;opacity:1;margin-top:4px;color:#ffe08a}#say.bad{color:#fff;background:#c23317;border-radius:4px;padding:2px 6px}
+#side{display:grid;justify-items:end;gap:7px}#btns{display:flex;gap:6px;pointer-events:auto}#btns button{background:#17191bb3;border-radius:9px;min-height:44px;min-width:44px;padding:0 10px;font-size:13px;font-weight:600}
+#radar{width:92px;height:92px}#stat{font-size:13px;font-weight:600;text-align:right;text-shadow:0 1px 3px #000;line-height:1.3}#clk{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}#hp{display:flex;gap:3px;justify-content:flex-end;margin-top:3px}#hp i{width:13px;height:7px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px #0006}#hp .x{background:#c23317}
+#lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}#lab div{position:absolute;left:0;top:0;background:#17191bb8;border-radius:6px;padding:2px 7px;font-size:13px;line-height:20px;white-space:nowrap}#lab .go{background:var(--yel);color:#1c1d1f;font-weight:600}
+#ctl{position:absolute;left:0;right:0;bottom:0;padding:0 max(12px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}#ctl>div{pointer-events:auto}#ctl button{background:#17191b99;border:1.5px solid #ffffff59;border-radius:10px;min-height:40px;font-size:13px;font-weight:600;padding:0 10px}#ctl [aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#1c1d1f}
+.row{display:flex;gap:8px;margin-bottom:8px}.row button{flex:1}
+#wheel{position:relative;width:min(43vw,190px);height:92px;border-radius:46px;background:#17191b80;border:2px solid #ffffff73;touch-action:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:26px;color:#ffffffb3}#wheel[data-d=l] span:first-child,#wheel[data-d=r] span:last-child{color:var(--yel)}#knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;background:#ffffffd9;box-shadow:0 2px 8px #0008}
+#spd{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);text-align:center;text-shadow:0 1px 4px #000;line-height:1;pointer-events:none!important}#mph{display:block;font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}#mph.over{color:#ff8a66}#spd small{font-size:13px;font-weight:600}
+#pedals{display:flex;align-items:flex-end;gap:8px;touch-action:none;width:min(37vw,158px)}#pedals>div{border:2px solid #ffffff8c;display:grid;place-items:center;font-weight:800;font-size:15px;transition:transform .06s;pointer-events:none}#brk{flex:.85;height:84px;border-radius:14px;background:#a8281499}#gas{flex:1;height:124px;border-radius:16px;background:#0b7a4f99}#brk.on{background:#ff5534;transform:translateY(4px) scale(.96)}#gas.on{background:#12b877;transform:translateY(4px) scale(.96)}
+#hurt{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 30px #e0260f}#hurt.go{animation:ow .7s}@keyframes ow{0%{opacity:.9}100%{opacity:0}}
+#end{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 28px));background:#202326f7;border-radius:14px;padding:18px;box-shadow:0 10px 40px #0009}#end h2{font-size:32px;margin-bottom:6px}#end p{margin:6px 0}#end div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}#end button{background:var(--sign);border-radius:10px;min-height:50px;font-weight:800}
+@media(orientation:portrait){#spd{bottom:calc(178px + env(safe-area-inset-bottom))}}
+@media(max-height:460px){#radar{width:74px;height:74px}#gas{height:104px}#brk{height:78px}#wheel{height:80px}#side{grid-auto-flow:column;align-items:start}}
 </style>
-<div id="game" hidden><canvas id="cv"></canvas><div id="lab"></div>
-<div id="top"><div id="guide"></div><div id="tr"><button id="view">Overhead</button><button id="quit">Quit</button><div id="lim"></div></div></div>
-<div id="say" style="opacity:0" role="status"></div><div id="who" hidden></div>
-<div id="pad"><div><div id="hud"></div><div id="acts"></div><div id="blink"><button data-s="-1" aria-pressed="false">Blinker left</button><button data-s="1" aria-pressed="false">Blinker right</button></div></div></div>
+<div id="game" hidden><canvas id="cv"></canvas><div id="lab"></div><div id="hurt"></div>
+<div id="top"><div id="guide"><span id="dist"></span><span id="hint"></span><span id="say" role="status"></span></div>
+<div id="side"><div id="btns"><button id="view" aria-label="Change camera">Chase</button><button id="pause">Pause</button></div><div id="stat"><span id="clk">0:00</span><br><span id="par"></span><div id="hp"></div></div><canvas id="radar"></canvas></div></div>
+<div id="ctl"><div><div class="row"><button id="bl" aria-pressed="false" aria-label="Blinker left">&#9664; Signal</button><button id="br" aria-pressed="false" aria-label="Blinker right">Signal &#9654;</button></div><div id="wheel" role="slider" aria-label="Steering"><span>&#9664;</span><div id="knob"></div><span>&#9654;</span></div></div>
+<div id="spd"><b id="mph">0</b><small>mph, limit <span id="limn"></span></small></div>
+<div><div class="row"><button id="horn">Horn</button><button id="cru" aria-pressed="false">Cruise</button></div><div id="pedals"><div id="brk">Brake</div><div id="gas">Gas</div></div></div></div>
 <div id="end" hidden></div></div>
 <script src="three.min.js"></script>
 <script src="game.js"></script>
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script></body></html>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(r=>setTimeout(()=>r.active.postMessage("all"),4000)).catch(()=>{})</script></body></html>
