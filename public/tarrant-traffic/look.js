@@ -36,7 +36,7 @@ C.alphatest_fragment=C.alphatest_fragment.replace('LCUT',C.lookcut);
 C.lights_fragment_end+=`
 #ifdef LNIGHT
 {float up=dot(normal,vec3(viewMatrix[1][0],viewMatrix[1][1],viewMatrix[1][2])),uq=clamp(up,0.,1.);vec3 L=vec3(0.);
- vec2 q=(vLW.xz-lMapB.xy)*vec2(lMapB.z,-lMapB.z);float e=max(abs(q.x),abs(q.y)),hy=vLW.y-lMapB.w;if(e<.5&&hy<11.)L=texture2D(lMap,q+.5).rgb*2.*(1.-smoothstep(.42,.5,e))*(.32+.68*uq)*(1.-smoothstep(2.,11.,hy));
+ vec2 q=(vLW.xz-lMapB.xy)*vec2(lMapB.z,-lMapB.z);float e=max(abs(q.x),abs(q.y)),hy=vLW.y-lMapB.w;if(e<.5&&hy<11.)L=texture2D(lMap,q+.5).rgb*2.*(1.-smoothstep(.42,.5,e))*(.32+.68*uq)*(1.-smoothstep(2.,11.,hy));{float lq=max(L.r,max(L.g,L.b));L/=1.+max(0.,lq-.42)*1.35;L=mix(vec3(dot(L,vec3(.34))),L,.62);}
  if(lHP.w>0.){vec3 h=vLW-lHP.xyz;float f=dot(h,lHD);if(f>0.&&f<120.){vec3 a=h-lHD*f;float w=length(a.xz),k=1.3+f*.20;if(w<k*2.&&a.y<2.2+f*.03){float nl=max(dot(normal,(viewMatrix*vec4(-normalize(h),0.)).xyz),.42*max(up,0.));w/=k;k=f/19.;
   float b=exp(-w*w*1.4)*(1.-smoothstep(.5,2.2+f*.03,a.y))/(1.+k*k)*smoothstep(0.,4.,f)*mix(.38,1.,uq);L+=vec3(1.,.93,.82)*b*lHP.w*nl*(1.+lRetro*5.);}}}
  reflectedLight.indirectDiffuse+=diffuseColor.rgb*L;}
