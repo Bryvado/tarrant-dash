@@ -307,5 +307,5 @@ const marker=(o={})=>{const c=o.color||'#ffbf1a',g=new T.Group,H=o.h||26,k=c+H;
 const night=on=>{NIGHT=!!on;for(const r of own){const g=r.deref();if(g)g.userData.night(NIGHT);else own.delete(r)}};
 const count=o=>{let tris=0,calls=0;(o.group||o).traverse(m=>{if(!m.isMesh||!m.visible)return;calls++;const g=m.geometry;tris+=(g.index?g.index.count:g.attributes.position.count)/3});return{tris,calls}};
 const dispose=()=>{for(const v of C.values()){if(v?.isMaterial)v.map?.dispose();v?.dispose?.()}C.clear();for(const e of signs.values()){e.t.dispose();e.d?.dispose();e.n?.dispose()}signs.clear();own.clear()};
-root.Props={bus,routeColor,busStop,shelter,train,trainCar,track,station,crossing,panel,advanceSign,exitSign,exitFace:(r,o)=>exitSign(r,{...o,mount:'face'}),streetSign,stockSign,arrowDecal,gore,cushion,goreSign,marker,playerMarker:marker,night,count,dispose};
+root.Props={bus,routeColor,busStop,shelter,train,trainCar,track,station,crossing,panel,advanceSign,exitSign,exitFace:(r,o)=>exitSign(r,{...o,mount:'face'}),signFace:(r,o={},z=1.3)=>exitFace([].concat(r),o,z),streetSign,stockSign,arrowDecal,gore,cushion,goreSign,marker,playerMarker:marker,night,count,dispose};
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,4 +1,4 @@
-/* Trinity Metro weekday service, live and mesoscopic. See transit.md. */
+/* Trinity Metro weekday service and TRE, live and mesoscopic. See transit.md. */
 (function(G){'use strict';
 const PAR={
  acc:1,brk:1.15,racc:.8,rbrk:.7,            // m/s2 bus, rail
@@ -9,7 +9,7 @@ const PAR={
  alight:1.8,door:6,floor:5,cap:55,
  cycle:100,red:.42,                         // signals
  capF:2000,capS:750,cF:.5,cS:.9,                      // vehicles/h/lane
- noise:.19,noiseV:.42,cell:1600,span:1200,  // regional traffic variation
+ noise:.2,noiseV:.48,cell:1600,span:1200,  // regional traffic variation
  inc:26,incR:700,                           // incidents a day over the bus area, radius m
  tau:600,                                   // s, decay of live reports
  railL:81,railDwell:35,xDown:25};
@@ -37,6 +37,7 @@ function at0(s,d,i=0){if(!i){let a=0,b=s.n-1;while(b-a>1){const c=a+b>>1;s.D[c]<
 // traffic ------------------------------------------------------------------
 const share=(q,inn,t)=>{const h=(t/3600)%24,k=h>=6&&h<9.5?.16:h>=15.5&&h<19?-.16:0;return q*hour(HR,t)*(1+k*inn)};
 const base=(f,t)=>{const x=share(f.q,f.in,t)/(f.fw?P.capF:P.capS),x2=x*x;return f.fw?1/(1+P.cF*x2*x2):1/(1+P.cS*x2*x)};
+let wxk=1;const weather=W=>{wxk=W?clamp(1-.08*(W.wet||0)-(W.kind==='storm'?.07:0)-.08*(W.fog||0)-.25*(W.ice||0),.65,1):1};weather(o.W);
 let clock=0,day=0,inc=[],ia=[],it=-1e9,quick=true;
 const mkInc=()=>{inc=[];for(let i=0;i<P.inc;i++){const h=c=>hash(seed*31+day,i,c);let t=0,u=h(1),k=0;for(;k<23&&u>HR[k];k++)u-=HR[k];t=(k+h(2))*3600;const s=SH[J.rail+Math.floor(h(3)*(SH.length-J.rail))],p=at0(s,s.len*h(4));inc.push({x:p[0],y:p[1],t0:t,t1:t+900+2400*h(5),r:.25+.35*h(6)})}inc.sort((a,b)=>a.t0-b.t0)};
 const live=J.roads.map(()=>null);
@@ -66,7 +67,7 @@ for(const p of PT){const S=SH[p.sh],a=p.rail?P.racc:P.acc,b=p.rail?P.rbrk:P.brk;
 // vehicles -----------------------------------------------------------------
 const act=new Map(),V=[],TR=[],last=new Map(),slot=new Map();let ptr=0;
 const byStart=BL.slice().sort((a,b)=>a.t0-b.t0),LEAD=300;
-const mk=b=>{const p=b.t[0].p,s=SH[p.sh];const v={id:b.i+1,route:RT[p.r][0],color:'#'+RT[p.r][2],mode:p.rail?'rail':'bus',head:p.hd,x:s.X[0],y:s.Y[0],h:s.H[0],v:0,delay:0,state:'layover',next:{nm:'',sched:0,eta:0,road:null,s:0,dwell:0,plan:false},on:null,own:false,haste:0,load:0,brake:false,shape:p.sh,d:0};
+const mk=b=>{const p=b.t[0].p,s=SH[p.sh];const v={id:b.i+1,line:p.rail?J.lines[p.sh]:null,route:RT[p.r][0],color:'#'+RT[p.r][2],mode:p.rail?'rail':'bus',head:p.hd,x:s.X[0],y:s.Y[0],h:s.H[0],v:0,delay:0,state:'layover',next:{nm:'',sched:0,eta:0,road:null,s:0,dwell:0,plan:false},on:null,own:false,haste:0,load:0,brake:false,shape:p.sh,d:0};
  Object.defineProperty(v,'_',{value:{b,k:0,at:-1e9,i:1,seg:0,fi:0,mi:0,gi:0,plan:-1,until:0,c:1,tc:0,dr:1+(hash(b.i,seed,day)-.5)*.06,rn:0,on:{road:null,s:0,end:0},ot:0,brd:0,alt:0,ph:0,po:!p.rail&&hash(b.i,seed+day,9)<P.pullout?b.t0-P.pullT*Math.log(1-.95*hash(b.i,seed+day,10)):0}});return v};
 const add=v=>{act.set(v.id,v);V.push(v);if(v.mode==='rail')TR.push(v);setNext(v,0)};
 const drop=v=>{act.delete(v.id);V.splice(V.indexOf(v),1);if(v.mode==='rail')TR.splice(TR.indexOf(v),1)};
@@ -96,7 +97,7 @@ function run(v,dt){const u=v._,p=tripOf(v).p,s=SH[v.shape],rail=p.rail,a=rail?P.
  while(u.fi<f.length-1&&f[u.fi+1].d<=v.d)u.fi++;const e=f[u.fi],nx=f[u.fi+1];
  if(clock>=u.tc){u.tc=clock+(quick?12:4)+(v.id%5)*.5;if(rail)u.c=1;else{if(u.ri>=0){const L=live[u.ri];if(L)L.s=v.on.s}u.c=cong(e,v.x,v.y,clock,u.ri)}}
  const h=v.haste=clamp((v.delay-P.late0)/P.lateF,0,1),slow=v.delay<-60?.88:1;
- let vm=Math.min(e.l,e.l*p.k[p.sec[u.i-1]===p.sec[u.i]?p.sec[u.i]:p.sec[u.i]-1]*u.c*(1+P.rec*h)*(rail?1:u.dr)*slow);
+ let vm=Math.min(e.l,e.l*p.k[p.sec[u.i-1]===p.sec[u.i]?p.sec[u.i]:p.sec[u.i]-1]*u.c*(1+P.rec*h)*(rail?1:u.dr*wxk)*slow);
  const vh=v.v*dt*.5;if(nx&&nx.l<vm)vm=Math.min(vm,Math.sqrt(nx.l*nx.l+2*b*Math.max(0,nx.d-v.d-vh)));
  // stop
  let D=p.d[u.i]-v.d;const bd=v.v*v.v/(2*b);if(u.plan<0&&D<bd*1.5+45)plan(v,D);
@@ -153,13 +154,17 @@ const T={get clock(){return clock},vehicles:V,trains:TR,roads:J.roads,routes:RT,
  traffic(road,s0,s1,ratio){const r=roadIx.get(road);if(r==null||!(ratio>=0))return;const need=Math.ceil(Math.max(s1,s0)/50)+1;let L=live[r];if(!L||L.r.length<need){const n=need+40,q={r:new Float32Array(n),t:new Float64Array(n).fill(-1e9),s:0};if(L){q.r.set(L.r);q.t.set(L.t)}L=live[r]=q}
   for(let k=Math.max(0,Math.min(s0,s1)/50|0);k*50<Math.max(s0,s1);k++){const w=Math.exp(-(clock-L.t[k])/30);L.r[k]=L.r[k]*w+Math.min(1,ratio)*(1-w);if(w>.999)L.r[k]=Math.min(1,ratio);L.t[k]=clock}},
  stopsOn:road=>stopsBy.get(road)||[],
- xing,xings:J.xings.map(([road,s],k)=>({k,road,s})),
+ xing,xings:J.xings.map(([road,s],k)=>({k,road,s,line:J.xline[k]})),
+ weather,
  at:(shape,d)=>at0(SH[shape],clamp(d,0,SH[shape].len)),
  railAt:(v,back=0)=>at0(SH[v.shape],clamp(v.d-back,0,SH[v.shape].len)),
- rail:{shape:0,len:SH[0].len,x:SH[0].X,y:SH[0].Y,stations:(PT.filter(p=>p.sh===0)[0]||{st:[],d:[]}).st.map((s,i)=>({nm:ST[s][0],d:PT.find(p=>p.sh===0).d[i]}))},
  path:v=>SH[v.shape],
  // debugging / tests
  _:{SH,PT,BL,tripOf,cong,base,inc:()=>inc}};
+/* one entry per line; track cut at the map's east edge (trains run on to West Irving out of sight) */
+const rails=J.rails.map(({id,color,shape})=>{const S=SH[shape],p=PT.find(p=>p.sh===shape)||{st:[],d:[]};let a=0,b=S.n;while(a<b&&S.X[a]>23600)a++;while(b>a&&S.X[b-1]>23600)b--;
+ return{id,color,shape,len:S.len,x:S.X.subarray(a,b),y:S.Y.subarray(a,b),d0:S.D[a],stations:p.st.map((s,i)=>({nm:ST[s][0],d:p.d[i],x:ST[s][1]})).filter(q=>q.x<=23600).map(({nm,d})=>({nm,d}))}});
+T.rails=rails;T.rail=rails[0];
 // warm start: buses begin on the timetable `warm` seconds earlier and run up to the start time
 const start=o.t0??[27600,45000,83700][o.when??0],warm=o.warm??4500;clock=Math.max(0,start-warm);mkInc();
 for(;ptr<byStart.length&&byStart[ptr].t0-LEAD<=clock;ptr++){const b=byStart[ptr];if(b.t1<=clock)continue;const v=mk(b),u=v._;let k=0;while(k+1<b.t.length&&b.t[k+1].t0<=clock)k++;u.k=k;const t=b.t[k],p=t.p,c=clock-t.t0;v.head=p.hd;v.route=RT[p.r][0];v.color='#'+RT[p.r][2];add(v);
