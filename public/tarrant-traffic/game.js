@@ -318,7 +318,7 @@ const addSafe=()=>{for(const[nm,lo_,la]of SAFE){const x=(lo_+97.28)*PX,y=(la-32.
 /* leaving a drive that turned into a story: read it back first */
 const leave=async()=>{const g=G;if(storyOn()&&window.Scene&&!g.read){g.read=1;let j=[];try{j=Story.journal()}catch{}if(j.length){$('end').hidden=true;g.pause=3;try{await Scene.play({kind:'recap',data:{journal:j,route:(g.trk||[]).map(([x,y])=>({x,y})),seed:Story.share?.()},state:Story.state})}catch(e){console.error(e)}}}if(G===g||!G)home()};
 const fence=()=>{const e=$('fence');if(!e||!storyOn()||!window.Scene?.posts)return;try{if(Story.posts(1)?.length)Scene.posts(e,Story,2)}catch(x){console.error(x)}};
-const O_KM=1637;
+const O_KM=1737;
 /* ---------- open north side: one connected world, streamed in pieces around the player ---------- */
 const Z0=190;let O=null,openOn=1,oStart=null,oDest=null;
 const RCH=1500;const jobs=[];const work=ms=>{const t=performance.now();while(jobs.length&&performance.now()-t<ms){const j=jobs[0];if(j.dead){jobs.shift();continue}let r;try{r=j.g.next()}catch(e){console.error(e);jobs.shift();j.ok(null);continue}if(r.done){jobs.shift();j.ok(r.value)}}};
