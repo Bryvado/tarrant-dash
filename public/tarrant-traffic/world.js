@@ -1,7 +1,7 @@
 /* World: road network, driving windows, routing. Metres, x east, y north, z up. */
 (()=>{'use strict';
 const LW=3.66,NP=406,NK=66,NEAR=450,AUXD=250,AUXM=350,MI=1609.34;
-let W=null,BASE='',R={},L={},from={},to={},idx=null,juncs=null;const TC=new Map,TMAX=140,issues=[];
+let W=null,BASE='',R={},L={},from={},to={},idx=null,juncs=null;const TC=new Map,TMAX=36,issues=[];
 const World={LW,RB:350,issues,get:async f=>{const r=await fetch(f);if(!r.ok)throw Error(f);return r.json()}};
 const und=(a,k)=>{const o=new Float64Array(a.length);for(let i=0;i<a.length;i++)o[i]=i<k?a[i]:o[i-k]+a[i];for(let i=0;i<o.length;i++)o[i]/=10;return o};
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,hash=(a,b)=>{let t=Math.imul(a*73856093^b*19349663,2654435761);t^=t>>>15;t=Math.imul(t,2246822519);return((t^t>>>13)>>>0)/4294967296};
@@ -84,8 +84,8 @@ const segAt=(S,P)=>{let i=S.length-1;while(i&&S[i].P>P+1e-6)i--;return S[i]};
 const laneZero=(g,P)=>g.road?eR(R[g.road],g.a+P-g.P):lE(geo(L[g.link]),(P-g.P)*g.k);
 const at=(S,P,o)=>{const g=segAt(S,P);if(g.road)return rpt(R[g.road],g.a+P-g.P,o);const l=L[g.link],q=geo(l),t=(P-g.P)*g.k;lpt(q,t,o);const d=lO(q,t);if(d){const u=ldir(q,t);o[0]-=u[1]*d;o[1]+=u[0]*d}return o};
 /* ---- tiles ---- */
-const has=new Set;const tile=k=>{let t=TC.get(k);if(t){TC.delete(k);TC.set(k,t);return t}t=World.get(BASE+'t/'+k+'.json').then(f=>prep(f,k)).catch(()=>{TC.delete(k);return null});TC.set(k,t);if(TC.size>TMAX)for(const q of TC.keys()){TC.delete(q);if(TC.size<=TMAX)break}return t};
-const prep=(f,k)=>{const[ix,iy]=k.split('_').map(Number),b=(f.b||[]).map(([h,e,o,y,q])=>[h/10,e,o,y/10,Array.from(und(q,2))]),ter=f.ter&&{n:f.ter.n,z:und(f.ter.z,1)};
+const has=new Set;const tile=k=>{let t=TC.get(k);if(t){TC.delete(k);TC.set(k,t);return t}t=Promise.race([World.get(BASE+'t/'+k+'.json').then(f=>prep(f,k)),new Promise((_,n)=>setTimeout(()=>n(Error('slow')),9000))]).catch(()=>{TC.delete(k);return null});TC.set(k,t);if(TC.size>TMAX)for(const q of TC.keys()){TC.delete(q);if(TC.size<=TMAX)break}return t};
+const prep=(f,k)=>{const[ix,iy]=k.split('_').map(Number),b=[],ter=null;/* buildings and ground belong to the scenery, which reads its own squares; here only the streets that meet the road are wanted */
  const H=new Map,hk=(x,y)=>Math.floor(x/24)*1e5+Math.floor(y/24),sz=W.tile||1000;for(let i=Math.floor((ix*sz-60)/G2);i<=Math.floor((ix*sz+sz+60)/G2);i++)for(let j=Math.floor((iy*sz-60)/G2);j<=Math.floor((iy*sz+sz+60)/G2);j++)for(const v of idx.get(gk(i,j))||[]){const r=W.roads[v/4096|0],c=C(r),a=(v&4095)*5;for(let q=a;q<=a+5&&q<c.length/3;q++){const s=q*10,u=rdir(r,s),K=hk(c[q*3],c[q*3+1]);let A=H.get(K);if(!A)H.set(K,A=[]);A.push([c[q*3],c[q*3+1],c[q*3+2],u[0],u[1],nl(r,s)*LW/2+1])}}
  const hit=(x,y,z,u,v)=>{const i=Math.floor(x/24),j=Math.floor(y/24);for(let a=-1;a<2;a++)for(let c=-1;c<2;c++)for(const p of H.get((i+a)*1e5+j+c)||[]){if(Math.abs(p[2]-z)>4||Math.abs(p[3]*u+p[4]*v)<.92)continue;const X=x-p[0],Y=y-p[1];if(Math.abs(X*p[3]+Y*p[4])<8&&Math.abs(X*p[4]-Y*p[3])<p[5])return 1}return 0};
  const r=[];for(const[t,n,q]of f.r||[]){const c=und(q,3),o=[];let run=[];const fl=()=>{if(run.length>3)r.push([t?'XG':'KG',n,run]);run=[]};for(let i=0;i<c.length-3;i+=3){const x=c[i],y=c[i+1],z=c[i+2],X=c[i+3]-x,Y=c[i+4]-y,Z=c[i+5]-z,l=Math.hypot(X,Y);if(l<.05)continue;const m=Math.max(1,Math.ceil(l/12));if(!run.length)run=[x,y,z];for(let j=0;j<m;j++){const f=(j+.5)/m;if(hit(x+X*f,y+Y*f,z+Z*f,X/l,Y/l)){const g=j/m;if(j)run.push(x+X*g,y+Y*g,z+Z*g);fl();const h=(j+1)/m;run=[x+X*h,y+Y*h,z+Z*h]}}if(run.length&&run[run.length-3]===c[i+3]&&run[run.length-2]===c[i+4])continue;run.push(c[i+3],c[i+4],c[i+5])}fl()}
@@ -143,10 +143,7 @@ const nearOf=w=>{const c=w.c,Q=[];for(let i=0;i<NP;i+=9)Q.push([c[i*3],c[i*3+1],
 /* scenery from tiles; async because of the fetches */
 const scenery=async w=>{const c=w.c,Q=[];for(let i=0;i<NP;i+=9)Q.push([c[i*3],c[i*3+1],c[i*3+2]]);const ks=tilesOf(Q),T=(await Promise.all(ks.map(tile))).filter(Boolean),t0=performance.now(),R2=World.RB**2,N2=NEAR**2,near=(x,y,m)=>{for(const q of Q){const d=(q[0]-x)**2+(q[1]-y)**2;if(d<m)return 1}return 0};
  w.b=[];w.r=[];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of Q){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}for(const t of T){for(const b of t.b)if(near(b[4][0],b[4][1],R2))w.b.push(b);for(const r of t.r){const q=r[2];for(let i=0;i<q.length;i+=9)if(near(q[i],q[i+1],N2)||near(q[q.length-3],q[q.length-2],N2)){w.r.push(r);break}}}
- const sz=W.tile||1000,n=T.find(t=>t.ter)?.ter.n||26,st=sz/(n-1),X=Math.floor((x0-NEAR)/st),Y=Math.floor((y0-NEAR)/st),nx=Math.ceil((x1+NEAR)/st)-X+1,ny=Math.ceil((y1+NEAR)/st)-Y+1,z=new Float64Array(nx*ny).fill(NaN);
- for(const t of T){if(!t.ter)continue;const[ix,iy]=t.k.split('_').map(Number),a=ix*(n-1)-X,b=iy*(n-1)-Y;for(let j=0;j<n;j++){const q=j+b;if(q<0||q>=ny)continue;for(let i=0;i<n;i++){const p=i+a;if(p>=0&&p<nx)z[q*nx+p]=t.ter.z[j*n+i]}}}
- const sw=(a,d,m)=>{let v=NaN;for(let i=0;i<m;i++){const k=a+i*d;if(z[k]===z[k])v=z[k];else if(v===v)z[k]=v}v=NaN;for(let i=m-1;i>=0;i--){const k=a+i*d;if(z[k]===z[k])v=z[k];else if(v===v)z[k]=v}};for(let j=0;j<ny;j++)sw(j*nx,1,nx);for(let i=0;i<nx;i++)sw(i,nx,ny);const dz=Q[0][2];for(let i=0;i<z.length;i++)if(z[i]!==z[i])z[i]=dz;
- w.ter={x:X*st,y:Y*st,nx,ny,step:st,z:Array.from(z)};w.ms+=performance.now()-t0;w.tiles=ks.length;juncOf(w);return w};
+ w.ter=null;w.ms+=performance.now()-t0;w.tiles=ks.length;juncOf(w);return w};
 /* ---- moving on ---- */
 const FOC=375,clip=(S,P)=>{let i=0;while(i<S.length-1&&S[i].P+S[i].L<P-450)i++;return S.slice(i).map(g=>({...g}))};
 World.start=async(road,s)=>{const r=R[road],a=Math.max(0,s-600),n=nextOf(r,s),S=[{road,a,P:a-s,L:(n?n.sa:r.len)-a}];return scenery(compose(S,0,0))};
