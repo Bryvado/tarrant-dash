@@ -61,7 +61,7 @@ if(s.includes(' || ')){const o=s.split(' || '),k='v'+hash(s);let i=Math.floor(E?
 s=s.replace(/\{(\w+)(?:\.(\w+))?\}/g,(m,k,p)=>{
 const id=E&&E.cast[k]||(CAST[k]?k:null);
 if(id){const c=CAST[id];if(!p)return P.npc[id]&&P.npc[id].k?c.s:'the '+c.lab;if(p==='full')return c.n;if(p==='veh')return c.veh?c.veh.say:'car';if(p==='o')return['her','him','them'][c.g];if(p==='p')return['her','his','their'][c.g];if(p==='s')return['she','he','they'][c.g];if(p==='was')return c.g===2?'were':'was';}
-switch(k){case'road':return E&&p==='0'?E.road0:wh.road;case'road0':return E?E.road0:wh.road;case'town':return DISTN[wh.dist]||'town';case'place':return nearest();case'time':return clockTxt();case'wx':return wxTxt();case'mph':return Math.round(me.v*2.237);case'hits':return Math.round(D.lastHit?D.lastHit.mph:0);case'cash':return P.cash;case'fine':return D.fine||0;case'x':return E&&E.x||'';case'theory':return theory();case'stunt':return D.stunt||'nothing yet';case'truth':return E?E.truth:'';case'mag':return magTxt();case'charge':return E&&E.x||D.charge||'the citation';case'friend':return E&&E.friend?CAST[E.friend].s:'a friend';case'near':return E&&E.place0||nearest();}
+switch(k){case'ring':return E?txt(E,ringTxt(E)):'';case'road':return E&&p==='0'?E.road0:wh.road;case'road0':return E?E.road0:wh.road;case'town':return DISTN[wh.dist]||'town';case'place':return nearest();case'time':return clockTxt();case'wx':return wxTxt();case'mph':return Math.round(me.v*2.237);case'hits':return Math.round(D.lastHit?D.lastHit.mph:0);case'cash':return P.cash;case'fine':return D.fine||0;case'x':return E&&E.x||'';case'theory':return theory();case'stunt':return D.stunt||'nothing yet';case'truth':return E?E.truth:'';case'mag':return magTxt();case'charge':return E&&E.x||D.charge||'the citation';case'friend':return E&&E.friend?CAST[E.friend].s:'a friend';case'near':return E&&E.place0||nearest();}
 return'';});
 return s.replace(/(^|[.!?]["”]? )([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/ {2,}/g,' ').trim();}
 function J(E,t){if(E&&E.mute){E.b=[];return;}t=txt(E,t);if(E&&E.b&&E.b.length){t=E.b.join(' ')+(t?' '+t:'');E.b=[];}if(!t)return;const l=D.J[D.J.length-1];if(l&&l.text===t)return;D.J.push({t:Math.round(D.t),road:wh.road,clock:clockTxt(),text:t});if(D.J.length>60)D.J.splice(20,1);}
@@ -96,6 +96,7 @@ case'warn':D.warn++;break;
 case'ev':logEv(w[0],{wit:w[1]?(E&&E.cast[w[1]]||w[1]):null,seen:1,note:w.slice(2).join(' ')});break;
 case'car':case'cop':carAdd(E,w[0],op==='cop'?'police':null,w[1]||'behind',num(+w[2],50),w[3]);break;
 case'mode':c=E.act[w[0]];if(c&&!c.lost){c.mode=w[1];H('actor.mode',c.id,w[1],{gap:num(+w[2],undefined)});}break;
+case'detour':c=E.act[w[0]];if(c&&!c.lost)H('actor.detour',c.id,num(+w[1],7));break;
 case'light':c=E.act[w[0]];if(c&&!c.lost){c.light=w[1];H('actor.light',c.id,w[1]);}break;
 case'acts-':E.acts=null;break;
 case'drop':c=E.act[w[0]];if(c){H('actor.drop',c.id);delete E.act[w[0]];}break;
@@ -178,12 +179,14 @@ if(N.act)setActs(E,N.act);
 if(N.ask)openAsk(E,N.ask);
 }
 depth--;}
-function over(E){const d=defOf(E.id),x=E.sys?SYS[E.sys].over:'end:'+(d.over||'fizzle');if(E.sys&&!x.startsWith('end:')){if(E.f['ov'+E.sys])return finish(E,'fizzle');E.f['ov'+E.sys]=1;}go(E,x);}
+function wrapUp(E,x){const N=SYS[E.sys].nodes[x],e=N&&(N.on||[]).map(r=>r[2]).find(q=>q&&q.startsWith('end:'));return e?go(E,e):finish(E,defOf(E.id).over||'fizzle');}
+function over(E){const d=defOf(E.id),x=E.sys?SYS[E.sys].over:'end:'+(d.over||'fizzle');if(E.sys&&!x.startsWith('end:')){if(E.f['ov'+E.sys])return wrapUp(E,x);E.f['ov'+E.sys]=1;}go(E,x);}
 function setActs(E,a){E.actAt=E.tE<20&&E.trail.length<3?D.t+6:0;E.acts=a.filter(x=>cond(x[2],E)).map(x=>({id:x[0],t:txt(E,x[1])}));pushActs();}
 function pushActs(){const o=[];for(const E of A)if(E.acts&&!(E.actAt>D.t))for(const a of E.acts)if(o.length<3)o.push({id:E.uid+'~'+a.id,t:a.t});const k=JSON.stringify(o);if(k!==D.actK){D.actK=k;H('actions',o);}}
 function fire(E,ev){
 if(E.dead)return false;const N=nodesOf(E)[E.node];if(!N)return false;
-for(const r of(N.on||[])){if(r[0]!==ev||!cond(r[1],E))continue;fx(E,r[3]);if(r[2])go(E,r[2]);pushActs();return true;}
+if(E.hunt){if(/^(stopped|pullover|enter)$/.test(ev))caught(E);else if(!/^(act:|pick:|scene|police|hit)/.test(ev))return false;}
+for(const r of(N.on||[])){if(r[0]!==ev||!cond(r[1],E))continue;if(hold(E,ev,r))return true;fx(E,r[3]);if(r[2])go(E,r[2]);pushActs();return true;}
 if(/^(stopped|pullover|enter|slow|fast|uturn|lost|police|shortcut|sidewalk|offroad|air)/.test(ev)){if(E.node.startsWith('o_')&&E.tN>1.5){fire(E,'t');return E.dead?true:fire(E,ev);}
 if(ev==='slow'&&E.node==='n0'&&N.act)return fire(E,'act:'+N.act[0][0]);}
 return false;}
@@ -298,6 +301,8 @@ if(D.patrol>0&&!D.patSeen&&set.police>.05&&me.v>8&&!busy()&&(D.heat>.12||me.v>me
 if(D.watch>0){D.watch-=dt;if(D.watch<=0&&me.v>me.limit*1.14)D.heat=Math.max(D.heat,.5);}
 const can=set.police>.03&&(D.stops||0)<1+Math.round(set.police*1.4)&&D.t-D.stopAt>1000-640*set.police&&!A.some(E=>E.sys==='stop'||E.sys==='pursuit'||E.id==='stop')&&!busy()&&D.phase!=='consequence'&&(!D.seq);
 if(can&&D.heat>.42&&(D.patrol>0||D.heat>.8)&&me.v>6&&!D.replay){if(start('stop',{})){D.stopAt=D.t;D.stops=(D.stops||0)+1;}else D.stopAt=D.t-300;}}
+function posse(E,dt){let n=0;for(const k in E.act)if(!E.act[k].lost)n++;if(n){E.nc=0;E.hc=(E.hc||0)+dt;return;}
+if((E.nc=(E.nc||0)+dt)<2.5)return;E.nc=0;if((E.hc||0)<6&&(E.rc=(E.rc||0)+1)<6){if(carAdd(E,'c','police','behind',70,'pursue'))H('actor.light',E.act.c.id,'police');}else go(E,'cold');}
 function tick(dt){
 if(!P||!D)return;dt=clamp(num(dt,.2),0,2);D.t+=dt;P.clock+=dt;
 sense(Math.floor(D.t)!==Math.floor(D.t-dt));
@@ -311,18 +316,20 @@ if(D.fr&&D.t-D.fr.at>7&&!D.fr.clean){D.fr.clean=1;fireAll('clean');}
 for(const E of A.slice()){if(E.goal&&me.dist-E.d0+(E.sv||0)>=E.goal){E.goal=0;fire(E,'goal');}if(E.actAt&&E.actAt<=D.t){E.actAt=0;pushActs();}}
 if(D.ask){D.ask.t+=dt;if(D.ask.t>(D.ask.scene?14:(D.ask.secs||14)+8)){const q=D.ask,E=A.find(x=>x.uid===q.uid);if(q.scene&&E)sceneDone(E,q,null);else resolve(null);}}
 for(const E of A.slice()){if(E.dead)continue;E.tE+=dt;
+if(E.sys==='pursuit'&&/^(start|run|hot|squeeze)$/.test(E.node)&&!E.hunt)posse(E,dt);if(E.dead)continue;
 if(D.ask&&D.ask.uid===E.uid)continue;
 if(E.wait){const N=nodesOf(E)[E.node];if(N&&N.ask)openAsk(E,N.ask);continue;}
+if(E.hunt&&hunt(E,dt))continue;if(E.dead)continue;
 let hold=0;E.tN+=dt;if(E.sys)E.tS=(E.tS||0)+dt;
 for(const k in E.act){const a=E.act[k];if(a.lost)continue;const g=H('actor.get',a.id),back=g&&g.state==='returning'&&(a.ret||0)<45;
 if(back){a.ret=(a.ret||0)+dt;a.miss=0;a.gap=num(g.gap,a.gap);if(!a.out){a.out=1;if(E.seen)H('note',txt(E,'It has dropped out of the mirror. You do not quite believe it. || Nothing behind you. You keep looking anyway.'));}hold=1;continue;}if(a.out&&g&&!g.lost&&g.state!=='lost'){a.out=0;if(E.seen)H('note',txt(E,'There it is again. || Headlights swing back in behind you.'));}
 if(!g||g.lost||g.state==='lost'){a.miss=(a.miss||0)+dt;if(g&&(g.lost||g.state==='lost')||a.miss>1.5){a.lost=1;fire(E,'lost:'+k)||fire(E,'lost');if(E.dead)break;}}
 else{a.miss=0;a.gap=num(g.gap,0);a.v=g.v;if(Math.abs(a.gap)<16&&!a.nr){a.nr=1;fire(E,'near:'+k);if(E.dead)break;}else if(Math.abs(a.gap)>40)a.nr=0;}}
-if(E.dead)continue;if(hold)E.tN-=dt;
+if(E.dead||E.hunt)continue;if(hold)E.tN-=dt;
 const N=nodesOf(E)[E.node];if(!N){finish(E,'fizzle');continue;}
 if(N.T&&!E.hf&&E.tN>=N.T/2){E.hf=1;fire(E,'half');if(E.dead)continue;}
-if(N.T&&E.tN>=N.T*(N.fix?1:(1.25-.5*set.pressure))){const n0=E.node,t0=E.trail.length;if(!fire(E,'t'))finish(E,'fizzle');else if(!E.dead&&E.node===n0&&E.trail.length===t0)E.tN=0,E.c._t=(E.c._t||0)+1,E.c._t>8&&finish(E,'fizzle');}
-if(!E.dead){const mx=E.sys?(SYS[E.sys].maxT||420):(defOf(E.id).maxT||420);if((E.sys?E.tS:E.tE)>mx||E.tE>1500){const x=E.sys&&SYS[E.sys].over;if(x&&E.tE<1500&&!E.f['ov'+E.sys]){E.f['ov'+E.sys]=1;E.tS=0;go(E,x);}else finish(E,defOf(E.id).over||'fizzle');}}
+if(N.T&&E.tN>=N.T*(N.fix?1:(1.25-.5*set.pressure))){const n0=E.node,t0=E.trail.length;if(!fire(E,'t'))finish(E,'fizzle');else if(!E.dead&&E.node===n0&&E.trail.length===t0)E.tN=0,E.c._t=(E.c._t||0)+1,E.c._t>8&&finish(E,E.sys?'fizzle':defOf(E.id).over||'fizzle');}
+if(!E.dead){const mx=E.sys?(SYS[E.sys].maxT||420):(defOf(E.id).maxT||420);if((E.sys?E.tS:E.tE)>mx||E.tE>1500){const x=E.sys&&SYS[E.sys].over;if(x&&E.tE<1500&&!E.f['ov'+E.sys]){E.f['ov'+E.sys]=1;E.tS=0;go(E,x);}else if(E.sys&&E.tE<1500&&x&&!x.startsWith('end:')&&!E.f.wr){E.f.wr=1;wrapUp(E,x);}else finish(E,defOf(E.id).over||'fizzle');}}
 }
 D.drops=D.drops.filter(x=>{if(D.t<x[1])return true;H('actor.drop',x[0]);return false;});
 if(D.phase==='consequence'){D.phT-=dt;if(D.phT<=0){D.phase='recovery';D.phT=D.recT;}}else if(D.phase==='recovery'){D.phT-=dt;if(D.phT<=0)D.phase='ordinary';}
@@ -513,7 +520,7 @@ on:[['act:haz','','polite'],['pullover','','window'],['stopped','','window'],['p
 polite:{ph:'escalation',rg:'stop',T:70,do:['f polite','n Your hazards tick. The patrol car stays with you and turns its siren off.'],on:[['pullover','','window'],['stopped','','window'],['enter','','window'],['police','','window'],['fast','','warn'],['lost','','slipped'],['t','','warn']]},
 warn:{ph:'escalation',rg:'stop',sus:1,T:28,do:['f slowstop','s c Driver. Right side of the road. Now.','hint Stopping now still ends quietly.'],on:[['pullover','','window'],['stopped','','window'],['enter','','window'],['slow','','polite2'],['fast','','@pursuit'],['lost','','@pursuit.cold'],['t','','@pursuit']]},
 polite2:{ph:'escalation',rg:'stop',T:35,on:[['pullover','','window'],['stopped','','window'],['enter','','window'],['fast','','@pursuit'],['lost','','slipped'],['t','','@pursuit']]},
-slipped:{ph:'consequence',rg:'odd',T:6,do:['n The lights are gone. Another call, maybe.'],on:[['t','','end:slipped']]},
+slipped:{ph:'consequence',rg:'odd',T:6,do:[['!f:earned','n The lights are gone. Another call, maybe.']],on:[['t','','end:slipped']]},
 window:{ph:'escalation',rg:'stop',do:['mode c parked','call charge'],go:[['f:fake','fake'],['true','window2']]},
 window2:{ph:'escalation',rg:'stop',ask:{k:'talk',pl:'shoulder',hook:'stopLines',o:[['own','Tell the officer exactly what you did','An admission'],['why','Ask politely what this is about','Neutral'],['story','Offer a good reason','If it does not hold up, it counts against you'],['quiet','Hand over your papers and say little','Some read that as cold']],s:16,d:'quiet'},
 on:[['pick:own','f:match','match'],['pick:own','f:warrant','warrant'],['pick:own','heat>.8&f:slowstop','step'],['pick:own','rep.c<-1','cite'],['pick:own','is:c=salas&!mem:c=warned','warned'],['pick:own','heat<.55&!f:slowstop','warned'],['pick:own','','cite',['f cooperative']],
@@ -537,7 +544,7 @@ fake:{ph:'escalation',rg:'imminent',sus:1,do:['b A man with a badge on a chain a
 on:[['pick:call','','end:fakecalled',['item +opener','j You kept the window up and asked dispatch if they had anybody on {road}. They did not. The man with the suction-cup lights heard the answer when you did. He left so fast he dropped a garage remote.']],['pick:badge','','fake2'],['pick:obey','lonely&ser|lonely&dark','@captive'],['pick:obey','','end:fakerobbed',['cash -150','j You did what the badge told you. The badge took your cash, your keys and forty minutes of your life. The keys were in the ditch.']],['pick:go','','fakechase']]},
 fake2:{ph:'escalation',rg:'imminent',do:['n He reads you a number. It has too few digits, and he has to look at the badge to do it.'],ask:{p:'He tries your door handle.',s:8,slow:.3,o:[['go','Drive','Leaves him standing there'],['call','Call dispatch out loud','He might bolt'],['obey','Step out','On foot, with him']],d:'call'},on:[['pick:go','','fakechase'],['pick:call','','end:fakecalled',['item +opener','j He could not read his own number. When you called dispatch out loud, he ran. He left a garage remote in the gravel.']],['pick:obey','','@captive']]},
 fakechase:{ph:'crisis',rg:'chase',T:45,do:['light c off','mode c pursue 15','n His lights go dark. No siren. He comes after you anyway.'],on:[['lost','','end:fakelost'],['police','','end:fakelost'],['stopped','lit','end:fakelost'],['stopped','','@captive'],['hit','mph>50','@hospital'],['t','','end:fakelost']]}},
-ends:{slipped:{g:.1,fx:['heat -.2','j A patrol car lit you up on {road}, then peeled away to something more urgent. You drove very correctly after that.']},
+ends:{slipped:{g:.1,fx:[['f:earned','case evading','h warrant','later stop.warrant 1d','j You never stopped for the lights on {road}. You drove until they were gone, twice. They wrote down the plate the first time.'],['!f:earned','heat -.2','j A patrol car lit you up on {road}, then peeled away to something more urgent. You drove very correctly after that.']]},
 warning:{g:.4,fx:['rep c 1','mem c warned','know c','heat -.6','ev warning c','j {c.full} stopped you on {road} for {charge} and let you off with a warning. || {c.full} had you for {charge} on {road}. You got a warning, and a look that was worse than a ticket.']},
 talkedout:{g:.3,fx:['mem c warned','know c','heat -.5','j You told {c.full} a story on {road} that got better as it went. {c} let you go. You had the feeling {c.s} was saving it.']},
 light:{g:.4,fx:['rep c 1','know c','heat -.4','fix .02','j {c.full} stopped you to say one of your tail lights was out, then fixed it by hitting it. No charge.']},
@@ -546,18 +553,19 @@ citelie:{g:-.4,rg:'arrest',fx:['know c','call cite 40','heat -.6','mem c lied','
 receipt:{g:.8},matchclear:{g:.4},supervisor:{g:.2},settled:{g:0},fakecalled:{g:.9,fx:['h vossknown','ev impostor','later detective.voss 600']},fakerobbed:{g:-.8,emo:-.6,fx:['h vossknown','ev impostor','later detective.voss 1d']},
 fakelost:{g:.7,fx:['h vossknown','ev impostor','later detective.voss 700','j You drove away from him, which took more nerve than you knew you had. The real police, once you had them on the phone, had nobody like that working and wanted to hear all of it.']}}});
 
-const chaseOn=[['shortcut','','cold',['c cuts','mode c tail 140','n You go through a gap made for people. The cruiser has to go round.','f cutout']],['sidewalk','','',['c near']],['air','','',['n The siren stops, just for a second. You think that was admiration.']],['act:give','','giving'],['near:c','','',['f plate']],['near:d','','',['f plate']],['pullover','','boxed'],['stopped','','boxed'],['police','','boxed'],['nearmiss','','',['c near']],['hit','mph>42','crash'],['hit','','',['c near 2']],['lost:c','','cold']];
-Sys('pursuit',{maxT:300,over:'calloff',nodes:{
-start:{ph:'crisis',rg:'chase',T:40,max:1,do:['f fled','call setx evading_a_traffic_stop','heat .5 evading a traffic stop','ev fled c',['!f:cop','cast c salas|whitsett','cop c behind 40 pursue','f cop'],'mode c pursue 25','light c police','n The siren comes up behind you and stays.','sting threat','j You did not stop. On {road} the siren came on and you kept your foot where it was.'],
-act:[['give','Give up, pull over']],on:chaseOn.concat([['t','','run']])},
-run:{ph:'crisis',rg:'chase',T:55,max:2,do:['cop d ahead 260 pursue','light d police','n A second unit is somewhere ahead of you.','hint They break off for rain, crowds and close calls. They also remember plates.'],
-act:[['give','Give up, pull over']],on:chaseOn.concat([['t','n.near>2|rain>.4|ice|fog','calloff'],['t','','hot']])},
-hot:{ph:'crisis',rg:'chase',sus:1,T:50,max:1,do:['f plate','n A circle of white light slides over the road ahead, moving at your speed.'],act:[['give','Give up, pull over']],on:chaseOn.concat([['t','','calloff']])},
+const chaseOn=[['shortcut','','',['c cuts','detour c 8','detour d 11','n You go through a gap made for people. The cruiser has to go round. || Too narrow for a cruiser. It brakes, backs up, and goes looking for a street.','f cutout']],['sidewalk','','',['c near']],['air','','',['n The siren stops, just for a second. You think that was admiration.']],['act:give','','giving'],['near:c','','',['f plate']],['near:d','','',['f plate']],['pullover','','boxed'],['stopped','','boxed'],['police','v>14&!f:door','',['f door','n You just led a chase past their own front door. || That was a police station. Every blind in the building moved.']],['police','v>14',''],['police','','boxed'],['nearmiss','','',['c near']],['hit','mph>42','crash'],['hit','','',['c near 2']],['lost:c','','cold']];
+Sys('pursuit',{maxT:520,over:'calloff',nodes:{
+start:{ph:'crisis',rg:'chase',T:34,max:1,do:['f fled','call setx evading_a_traffic_stop','heat .5 evading a traffic stop','ev fled c',['!f:cop','cast c salas|whitsett','cop c behind 40 pursue','f cop'],'mode c pursue 12','light c police','n The siren comes up behind you and stays.','sting threat','j You did not stop. On {road} the siren came on and you kept your foot where it was.'],
+act:[['give','Give up, pull over']],on:chaseOn.concat([['t','preset:relaxed&n.near>1','calloff'],['t','','run']])},
+run:{ph:'crisis',rg:'chase',T:42,max:5,do:[['!f:unit2','cop d ahead 240 tail','light d police','f unit2','n A second unit is somewhere ahead of you.','hint They only lose you when they cannot see you. Turn twice, quickly.'],['f:unit2&!f:unit3','f unit3','cop d behind 130 pursue','light d police','n They have traded cars. The new one has a better engine.']],
+act:[['give','Give up, pull over']],on:chaseOn.concat([['t','preset:relaxed','calloff'],['t','','hot']])},
+hot:{ph:'crisis',rg:'chase',sus:1,T:44,max:5,do:['f plate',['!f:air','f air','n A circle of white light slides over the road ahead, moving at your speed.','call copter'],'mode c pursue 5'],act:[['give','Give up, pull over']],on:chaseOn.concat([['t','','squeeze']])},
+squeeze:{ph:'crisis',rg:'chase',sus:1,T:38,max:5,do:['cop d ahead 110 boxin','light d police','mode c pursue 4','n One gets in front of you. One stays behind. They have done this before. || The one in front is slowing down on purpose.'],act:[['give','Give up, pull over']],on:chaseOn.concat([['t','preset:relaxed|ice','calloff'],['t','','run']])},
 giving:{ph:'crisis',rg:'chase',sus:-1,T:22,do:['n You ease off. The siren drops an octave.','f gaveup'],on:[['stopped','','boxed'],['pullover','','boxed'],['enter','','boxed'],['fast','','run'],['t','','boxed']]},
-cold:{ph:'crisis',rg:'hide',T:48,max:2,do:['n No lights behind you. A siren, somewhere, going the wrong way.','sting escape'],act:[['hide','Park dark and wait'],['plain','Drive like anyone else']],
-on:[['shortcut','','plain',['n Another gap, another block. They are looking where the roads are.']],['act:hide','','hide'],['act:plain','','plain'],['fast','!f:refound','refound'],['stopped','','hide'],['police','','boxed'],['t','','plain']]},
-refound:{ph:'crisis',rg:'chase',T:6,do:['f refound','n Speed gives you away. A spotlight swings over.','cop c behind 90 pursue','light c police'],on:[['t','','run']]},
-plain:{ph:'crisis',rg:'hide',sus:-3,T:32,do:['n A patrol car passes the other way. The driver looks at you. You look at the road.'],on:[['fast','!f:refound','refound'],['police','','boxed'],['t','','end:escaped']]},
+cold:{ph:'crisis',rg:'hide',T:40,max:6,do:['drop d','call cool','n No lights behind you. A siren, somewhere, going street by street. || You cannot see them. That works both ways, for about a minute.','sting escape'],act:[['hide','Park dark and wait'],['plain','Drive like anyone else']],
+on:[['shortcut','','plain',['n Another gap, another block. They are looking where the roads are.']],['act:hide','','hide'],['act:plain','','plain'],['fast','','refound'],['stopped','','hide'],['police','','boxed'],['ranred','','refound'],['t','','plain']]},
+refound:{ph:'crisis',rg:'chase',T:4,max:4,do:['f refound','n Speed gives you away. A spotlight swings over. || Somebody called in a yellow coupe doing twice the limit. That is you.','cop c behind 80 pursue','light c police','sting threat'],on:[['t','','run']]},
+plain:{ph:'crisis',rg:'hide',sus:-3,T:42,max:6,do:['call cool','cop c ahead 230 normal','n A patrol car up ahead, no hurry, spotlight on the driveways. Your car is still yellow.','hint Under the limit, and not too close.'],on:[['fast','','refound'],['ranred','','refound'],['near:c','over>4','refound'],['near:c','!f:eyed','',['f eyed','n The driver looks at you. You look at the road.']],['police','','boxed'],['stopped','','hide'],['t','','end:escaped']]},
 hide:{ph:'crisis',rg:'hide',ask:{k:'hide',pl:'alley',l:[['-','','Engine off. Headlights off. A spotlight is working down the row.']]},on:[['scene','score>.42','end:escaped',['f hid']],['scene','','found']]},
 found:{ph:'crisis',rg:'imminent',ask:{p:'The spotlight stops on your windshield.',s:8,o:[['hands','Hands up','It ends here'],['go','Start the engine','Could get someone hurt']],d:'hands'},on:[['pick:hands','','boxed',['f gaveup']],['pick:go','f:refound','boxed',['n There is a car across the exit already.']],['pick:go','','refound']]},
 calloff:{ph:'consequence',rg:'hide',sus:-2,T:8,do:['leave c','leave d','n The lights fall back, all at once. Somebody told them to stop.'],on:[['t','','end:calledoff']]},
@@ -678,6 +686,7 @@ HOOK.stopLines=(E,ds)=>{const c=E.cast.c,n=npc(c),w=cap(nm(c)),L=t=>({who:w,npc:
 if(n.m.includes('lied'))a.push(L('I remember you. Last time you told me a story.'));else if(n.m.includes('mistaken'))a.push(L('You again. For the record, I am still sorry about the last time.'));else if(n.m.includes('warned'))a.push(L('We have had this talk. I gave you a warning.'));
 if(E.f.polite)a.push(L('Appreciate the hazards. Smart place to stop.'));if(E.f.slowstop)a.push(L('You took your time pulling over.'));
 a.push(L(c==='salas'?(wh.night?'Evening':'Afternoon')+'. Do you know why I stopped you?':'License. Insurance. And the short version.'));ds.lines=a;};
+HOOK.copter=()=>H('wonder','helicopter');HOOK.cool=()=>{D.fast=-5;};
 HOOK.setx=(E,x)=>{E.x=x.replace(/_/g,' ');};
 HOOK.cite=(E,x)=>{D.fine=clamp(Math.round((70+D.heat*110+num(+x,0)+(P.stats.cites||0)*15)/5)*5,60,300);P.stats.cites=(P.stats.cites||0)+1;const c=openCase('citation',E,E.cast.c);c.fine=D.fine;c.charge=E.x||D.charge||c.charge;};
 HOOK.payFine=E=>{one(E,'cash -'+(D.fine||80));};
@@ -718,6 +727,49 @@ const h=P.log.filter(e=>e.d===P.drive).slice(-1)[0];if(h)it.unshift({q:'Where di
 HOOK.clues=(E,ds)=>{const ks=['stockyards','northside','alliance','airport','downtown','arlington','keller'];ds.data.answer=ks.includes(wh.dist)?wh.dist:({southlake:'keller',midcities:'airport',fwsouth:'downtown'})[wh.dist]||'downtown';};
 HOOK.epitaph=(E,ds)=>{if((D.retries||0)>5)ds.opts=ds.opts.filter(x=>x.id==='continue'||x.id==='roam');};
 HOOK.retry=(E,k)=>{E.dead=1;if((D.retries||0)>5||!restore(k))E.dead=0;};
+const HOLD={
+tail:{k:'f',again:{threat:'One dim headlight, coming out of a side street. || The dim headlight is back, and it is not hurrying.',kid:'The little white hatchback again, one blinker going, trying so hard.','*':'The same headlights, coming in from the left this time. || There they are again. They know these streets too.'}},
+rage:{k:'f',again:{'*':'It found the gap in traffic. It is back on your bumper. || It cut through a parking lot. Here it comes again.'},stop:'You stop. So does whoever is behind you. A door opens.'},
+hitrun:{k:'f',again:{'*':'The olive sedan is back. He is holding a tape measure against the windshield so you can see it.'},stop:'You stop. The olive sedan stops one polite car length behind you.'},
+detective:{k:'f',again:{'*':'The gray sedan is back. This time the light on its dash is on.'},stop:'You stop. The gray sedan pulls in at an angle, so you cannot leave.'},
+mistaken:{k:'f',nag:1,again:{papers:'The tan sedan again. The photograph is off the visor and in her hand.',pie:'A church van pulls out behind you. Everyone in it is pointing at you.',bag:'The primer-gray pickup comes out of a side street, flashing twice.',purvis:'"KENDALL!" says a car you have never seen.',meet:'The other yellow coupe is back. So is the other you.','*':'They are back.'},stop:'You stop. So do they.'},
+stranger:{k:'r',jump:['A hood up, again. The jumper cables got her half a mile.','You stop. A woman with jumper cables walks up to your window. "You drove right past me," she says.'],labor:['The red pickup, crooked again, both doors open. He is not waving now. He is standing in the road.','You stop. The red pickup slides in behind you, and a man falls out of it, still waving.'],gasmoney:['The man with the accordion case has gotten ahead of you. You do not want to know how.','You stop. An accordion wheezes at the passenger window. "Small county," says the man.'],rings:['The man in the silver tuxedo jacket caught a ride, and lost it. He is running again.','You stop. Dress socks slap up the pavement behind you.'],alibi:['The young man in the work jacket is at the next curb too. This time he steps all the way out.','You stop. The young man in the work jacket is at your door, breathing hard.']},
+stranded:{k:'r',nurse:['The same hazards, further on. She got the spare on, and then the spare went.','You stop. A car limps in behind you on three good tires, hazards going.'],groom:['Tin cans, again. They made it a mile.','You stop. Tin cans rattle up behind you and go quiet.'],stolen:['The woman with the clipboard is on the shoulder again. The car is losing.','You stop. So does the car behind you. A clipboard gets out first.'],bait:['Another car with its hood up. No. The same car.','You stop. The car with its hood up was never broken down. It is right behind you.'],mag:['The powder-blue land yacht, on the shoulder again, window down. "I saw you see me," she calls.','You stop. The powder-blue land yacht coasts up beside you, on momentum and spite.']},
+abandoned:{k:'r','*':['You come around a bend, and there it is again, door still open. Roads around here do that.','You stop, and look up, and there is the car with its door open. You have gone in a circle.']},
+shop:{k:'r',peaches:['A new sign: PEACHES, AGAIN. Then: WE SAW YOU THE FIRST TIME.','You stop. A woman walks up with a paper sack. "You looked like you were coming back," she says.'],hubcaps:['Another fence of hubcaps. One of them has your plate number painted on it.','You stop. A man is holding up a hubcap. It is yours.'],inspect:['FREE SAFETY CHECK, says the next sign. Then: YOU ESPECIALLY.','You stop. A young man with a clipboard has decided you are in line.'],night:['The umbrella and the lantern have moved up the road. The sign says ANSWERS, $4.','You stop beside a striped umbrella. You would have sworn there was nothing here.']},
+gasnight:{k:'r','*':['Your low fuel light comes on. The only lit station is the one you just passed, and here is its other entrance.','You stop. The light over you belongs to the same gas station. You have gone around the block.']},
+remember:{k:'r','*':['The next corner. The same person, phone still up. They ran.','You stop. A face comes up to the window, next to a phone with your car on it.']},
+harmless:{k:'r',smoke:['The smoke is thicker, and now it is on your side of the road.','You stop, and from here you can see where the smoke comes from.'],real:['The smoke is thicker, and now it is on your side of the road.','You stop, and from here you can see where the smoke comes from.'],body:['The van from back there passes you. The arm is hanging out of the back door.','You stop. The van stops too. Something in a sheet slides forward and thumps.'],scream:['The scream again. It is keeping up with you.','You stop with the window down. The scream is very close.'],ufo:['The lights have moved. They are over you now.','You stop. The lights stop.']},
+misread:{k:'r','*':['One block on, more of them, making bigger gestures.','You stop. Somebody jogs up, out of breath, still pointing.']},
+legend:{k:'r',lottie:['The turquoise pickup has passed you and parked again. The sign now says ASK ME. PLEASE.','You stop. The turquoise pickup is already parked there.'],marlene:['The maroon sedan honks again. She has a pointer. An actual pointer.','You stop. The maroon sedan pulls in and a woman gets out with a folder.'],dub:['The cream tow truck is alongside again. He has started without you.','You stop. The cream tow truck stops. He is already mid-sentence.'],walt:['The old man has walked down to the road with the lantern.','You stop. A lantern comes up to your window, with an old man behind it.']},
+box:{k:'r',offer:['The next light. The lunchbox is there before you are.','You stop. Somebody taps the glass with a dented lunchbox.'],back:['The next light. The lunchbox is there before you are.','You stop. Somebody taps the glass with a dented lunchbox.']},
+plaza:{k:'r','*':['Somebody from back there has gotten on a bicycle.','You stop. A bicycle bell. Somebody from back there rode after you, and wants a word.']},
+reunion:{k:'r','*':['{a} again, one light further on, not taking it personally.','You stop. {a} is there before the engine settles.']}};
+const holdOf=E=>E.sys==='stop'?{k:'f',a:'c',cop:1,again:{'*':'Red and blue again. He took the next street over.'},stop:'You stop. The patrol car swings in behind you, lights still going.'}:E.sys?null:HOLD[E.id]||null;
+const SOFT_=/^(fast|t|lost)/;
+function hold(E,ev,r){
+if(E.sys==='pursuit'&&ev==='lost:c'&&E.act.d&&!E.act.d.lost){E.act.c=E.act.d;delete E.act.d;H('actor.mode',E.act.c.id,'pursue',{gap:9});H('note',txt(E,'One of them is out of it. The other one is not.'));return true;}
+if(!SOFT_.test(ev)||D.replay||D.replaying||E.f.earned)return false;
+const h=holdOf(E),tg=r[2]||'';if(!h||!(tg.startsWith('end:')||tg==='shaken'||tg==='slipped'||tg==='@pursuit.cold'))return false;
+const q=E.hd||(E.hd={n:0,fast:0,at:-99,tt:0}),ps=set.preset,M=(ps==='relaxed'?1:ps==='chaotic'?3:2)+(set.severity>.75?1:0);
+if(h.k==='f'){const key=h.a||'a',a=E.act[key];
+if(ev==='t'){if((D.t-q.at<20||me.v>me.limit*1.28&&me.v>13)&&q.tt++<5){E.tN=0;return true;}if(h.nag&&!q.nag&&a&&!a.lost){q.nag=1;E.tN=0;H('actor.mode',a.id,'beside',{gap:0});H('note',txt(E,line(h.again,E)));return true;}return false;}
+if(ev==='fast'){if(!a)return false;q.at=D.t;if(a.lost)return true;H('actor.mode',a.id,'pursue',{gap:16});a.mode='pursue';if(!q.fast++){noticed(E);H('note',txt(E,'You speed up. So does whoever is behind you. || Your foot goes down. The headlights keep their distance exactly.'));}return true;}
+if(!a)return false;
+if(q.n>=M){E.f.earned=1;H('sting','escape');H('note',txt(E,'Nothing. A mile of nothing. You really lost them this time. || That was real driving. There is nobody back there.'));if(!h.cop&&E.id!=='tail'&&E.id!=='rage'&&E.truth)later(E,[E.id+'.'+E.truth,'1d','a=a']);D.shook=(D.shook||0)+1;return false;}
+q.n++;E.hunt={at:D.t+8+E.rand()*13,key,ahead:q.n%2===0,o:a.o,tr:0};if(E.seen)H('note',txt(E,'The mirror is empty. That was easy. || Gone. You slow your breathing down. || Nobody back there. For now.'));return true;}
+const L=h[E.truth]||h['*'];if(!L||ps==='relaxed')return false;
+if(q.n>=(ps==='chaotic'?2:1)){if(!q.rung&&defOf(E.id).nodes._ring&&!E.act.v&&E.truth!=='bait'){q.rung=1;E.acts=null;pushActs();enter(E,'_ring');return true;}return false;}
+q.n++;const a=E.act.a;E.hunt={at:D.t+18+E.rand()*22,r:1,L,o:a?a.o:null,tr:0};if(a){H('actor.mode',a.id,'leave');D.drops.push([a.id,D.t+20]);delete E.act.a;}E.acts=null;pushActs();return true;}
+const line=(o,E)=>o[E.truth]||o['*'];
+function hunt(E,dt){const h=E.hunt;if(!h)return false;E.tE-=dt;if(E.sys)E.tS=(E.tS||0);if(D.t<h.at)return true;
+if(h.r){if(D.ask)return true;E.hunt=null;E.tN=0;const N=nodesOf(E)[E.node];if(h.o&&carAdd(E,'a',h.o.kind,'ahead',150,'parked'))H('actor.light',E.act.a.id,'hazard');noticed(E);H('note',txt(E,h.L[0]));if(N&&N.act)setActs(E,N.act);return false;}
+const q=holdOf(E)||{again:{'*':'They are back.'}},ok=h.ahead?carAdd(E,h.key,h.o.kind,'ahead',190,'tail'):carAdd(E,h.key,h.o.kind,'behind',95,'pursue');
+if(!ok){h.at=D.t+4;if(++h.tr<8){E.act[h.key]={id:-1,o:h.o,gap:-900,lost:1};return true;}E.hunt=null;E.f.earned=1;fire(E,'lost');return false;}
+E.hunt=null;E.tN=0;if(q.cop)H('actor.light',E.act[h.key].id,'police');noticed(E);H('note',txt(E,line(q.again,E)));if(REG[E.rg]&&REG[E.rg][0]>=3)H('sting','threat');return false;}
+function caught(E){const h=E.hunt;if(!h)return;E.hunt=null;E.tN=0;noticed(E);
+if(h.r){H('note',txt(E,h.L[1]));if(h.o)carAdd(E,'a',h.o.kind,'behind',24,'tail');return;}
+const q=holdOf(E)||{};carAdd(E,h.key,h.o.kind,'behind',40,'tail');if(q.cop&&E.act[h.key])H('actor.light',E.act[h.key].id,'police');H('note',txt(E,q.stop||'You stop. Eleven seconds later, so do they.'));}
 Enc('stop',{name:'Traffic stop',motif:2,needEv:1,maxT:900,tone:'tense',cast:{},over:'fizzle',
 truths:{plain:{w:3},light:{w:.8},match:{w:.8},warrant:{w:0,if:'h:warrant&case',up:[['true',1]],set:['f warrant']},fake:{w:.8,ser:1,if:'night&!h:vossjailed'}},
 nodes:{n0:{T:1,by:{light:['f light'],match:['f match'],warrant:['f warrant'],fake:['f fake cop','cast c cody','cast v voss','cast k cody','car c behind 35 pullover']},on:[['t','','@stop']]}}});
@@ -763,7 +815,7 @@ Enc('witness',{open:'You were passing {place} at {time} when your headlights fou
 truths:{movers:{w:1.2,cast:{a:'desmond'}},repo:{w:1,cast:{a:'dub'}},burglary:{w:1.4,cast:{a:'cody',v:'voss',k:'cody'},up:[['night',2],['h:vossjailed',0]]},film:{w:.8,cast:{a:'arlo'}}},
 nodes:{
 n0:{ph:'foreshadow',rg:'odd',T:24,do:['n Two men are carrying something long out of a dark building near {place}.'],by:{movers:['f clue','n One of them says "pivot." The other one says a different word.'],repo:['n There is a tow hook in the picture somewhere.'],burglary:['n They stop when your lights cross them. They do not wave.'],film:['n The one in front drops his end, walks back, and does it again.']},
-act:[['watch','Slow down and watch'],['call','Call it in'],['shout','Pull over and ask']],on:[['act:watch','','watch'],['slow','','watch'],['stopped','','watch'],['act:call','','call'],['act:shout','','ask'],['t','','end:drove']]},
+act:[['watch','Slow down and watch'],['call','Call it in'],['shout','Pull over and ask']],on:[['act:watch','','watch'],['slow','','watch'],['stopped','','watch'],['act:call','','call'],['act:shout','','ask'],['t','t:burglary&!preset:relaxed','seen'],['t','','end:drove']]},
 watch:{ph:'suspicion',rg:'watched',T:20,by:{movers:['n It is a piano. They set it down on a skateboard. This is not going to work.'],repo:['n It is a boat motor. The cream truck says Kettering & Daughter on the door.'],burglary:['n One of them is keeping lookout badly: a kid in a work jacket. A black pickup idles with one dim headlight.','item +plate','f saw'],film:['n A third man, holding a boom microphone, sneezes.']},
 act:[['call','Call it in'],['shout','Pull over and ask'],['photo','Take a picture']],on:[['act:call','','call'],['act:shout','','ask'],['act:photo','t:burglary','seen',['item +photo']],['act:photo','','end:photo',['j You took a picture of two men and a large object near {place}, for the record. For what record, you could not say.']],['fast','','end:drove'],['t','','end:watched']]},
 call:{ph:'escalation',rg:'watched',T:14,do:['s disp What do you see, exactly?'],on:[['t','t:burglary&f:saw','end:caught',['h vossknown','rep pruitt 1','item +plate','ev tailreport','later detective.voss 700','later tail.threat 2d','j You gave dispatch the dim headlight, the plate and the direction. They found the truck eight blocks from {place} with a pharmacy\'s whole cash drawer in it, still locked.']],['t','t:burglary','end:toolate',['h vossknown','j You called in two men near {place} without much to go on. By the time anyone came there was a broken window and a clean rectangle in the dust.']],['t','t:movers','end:pianocops',['rep a -1','know a','mem a stopped','j You called the police on a wedding DJ moving a piano. Two officers ended up helping. One of them could play.']],['t','t:repo','end:repocops',['rep a -1','know a','mem a stopped','j You reported {a.full} for repossessing a boat motor. He had the paperwork. He has the paperwork laminated.']],['t','','end:filmcops',['know a','j The burglary near {place} was a student film called "The Burglary." The officers who came have been asked to be in it.']]]},
@@ -1259,6 +1311,23 @@ if(ev==='air'&&num(d.secs,1)>=.5&&ok('jump',400))return go1('jump');
 if((ev==='smash'||ev==='offroad'&&/grass|dirt|plaza/.test(d.surf||'grass')&&F.offroad%3===0)&&!P.h.grudgeover&&ok('grudge',500)&&(F.grudgeN||0)<1)return go1('grudge');
 if(ev==='peddodge'&&ok('plaza',420)&&drand()<.6)return go1('plaza');
 if((ev==='sidewalk'||ev==='wrongway'||ev==='peddodge')&&town&&set.police>.05&&F.sidewalk+(F.wrongway||0)>1&&ok('beat',300-150*set.police))return go1('beat');}
+const RING={
+stranger:{jump:'"Yellow coupe? You passed me twice. I was the one with the jumper cables. My sister looked you up."',labor:'"This is the red pickup! She is HAVING it! You drove past us TWO TIMES!"',gasmoney:'"Accordion guy. You keep missing me. I am starting to think it is on purpose."',rings:'"I have two rings, one shoe, and nine minutes. You have gone by me twice, sir."','*':'"You drove past me twice. Please do not hang up. I am not supposed to be on this phone."'},
+stranded:{'*':'"Are you the yellow coupe? I am the hazard lights. Both times."',mag:'"This is Miss Magnolia. I have your number, dear. I have everyone\'s number."'},
+abandoned:{who:'disp','*':'"County dispatch. A yellow coupe has now passed an open car door on {road.0} two times. Would that be you?"'},
+shop:{peaches:'"Ma\'am or sir, this is the peaches. We saw you slow down in your heart."','*':'"You went by twice. People who go by twice always want something. What is it?"'},
+gasnight:{robbery:'"Your total is nine eleven," says the clerk, very evenly. You never bought any gas. "Nine. Eleven."','*':'"You left your card here," says the clerk. You have not been there. "Come and get your card. Please. It is very quiet."'},
+remember:{'*':'"Do not hang up! I got your number from Fencepost. I have ONE question about your car."'},
+harmless:{who:'disp','*':'"County dispatch. A camera has you passing that twice. Can you tell me what you saw? Can you go and look?"'},
+legend:{'*':'"You can drive past me," says the voice. "You cannot drive past the lake."'},
+box:{'*':'"I am the one with the lunchbox. It is not mine. It is not supposed to stay with me. Please."'},
+plaza:{'*':'"You drove through us. We have a photograph, a license plate, and a very calm bicycle officer."'},
+reunion:{'*':'"I know you saw me. I waved with both arms. Is it something I said?"'}};
+for(const id in RING){const d=ENC[id],R=RING[id];if(!d)continue;const n0=d.nodes[d.start||'n0'],st=(n0.on||[]).find(r=>r[0]==='stopped'&&r[2]&&!r[1])||(n0.on||[]).find(r=>r[0]==='stopped'&&r[2]),en=(n0.on||[]).find(r=>/^end:/.test(r[2]||'')&&!r[1]);if(!st)continue;const out=en?en[2]:'end:'+d.over;
+d.nodes._ring={ph:'suspicion',rg:n0.rg||'odd',ask:{phone:1,who:R.who||'a',p:'{ring}',s:14,o:[['back','"All right. I am turning around."',''],['no','"Wrong number."','They will know it was not'],['off','Let it ring','It will ring again another day']],d:'off'},
+on:[['pick:back','',st[2],(st[3]||[]).concat(['n You turn around. It takes about as long as you spent avoiding it.'])],['pick:no','',out,['rep a -1','mem a passed','heat .06','call ringback']],['pick:off','',out,['rep a -1','mem a passed','call ringback']]]};}
+HOOK.ringback=E=>{P.passed=(P.passed||0)+1;const d=defOf(E.id);J(E,'You drove past the same trouble on {road.0} twice, and then you did not pick up. It has your number now.');if(!d.needEv&&!d.call)later(E,[E.id+'.'+E.truth,P.passed%2?'900':'1d','a=a']);};
+const ringTxt=E=>{const R=RING[E.id]||{};return R[E.truth]||R['*']||'';};
 const FOLKS=['Darla M.','Big Tom R.','Patrice L.','Dale W.','Nguyet P.','Coy B.','Mrs. Alvarez','Skeeter J.','Renee from the pool','HOA (Official)'];
 const THEORY={fast:'a getaway driver between jobs',good:'an off-duty paramedic',odd:'a location scout for a movie nobody has heard of',police:'undercover',monster:'something from the lake that learned to drive',goat:'the goat\'s campaign manager',calm:'a ghost, because nobody drives the limit',purvis:'Kendall Purvis'};
 const FP={ranred:['Yellow coupe just ran the red at {r}. I was RIGHT there. I had my arms out like this.','To the yellow coupe at {r}: red means the other thing.'],speeding:['Something yellow went by on {r} so fast my wind chimes are still going.','Whoever is in the yellow coupe on {r}, the speed limit is not a dare.'],hit:['Yellow coupe and somebody else met at {r}. {m} miles an hour, my husband says. He was not there.'],left:['Yellow coupe hit a car on {r} and LEFT. I have part of a taillight. I am keeping it safe.'],police:['Yellow coupe pulled over on {r}. I am not one to gossip. It was blue lights, eleven minutes, driver was polite.'],fled:['Helicopter over {r}. My dog has gone under the house. It is that yellow coupe again.'],near:['Yellow coupe missed my mirror on {r} by one coat of paint. Honestly? Impressed.'],court:['Saw the yellow coupe parked at the courthouse, very straight.'],
